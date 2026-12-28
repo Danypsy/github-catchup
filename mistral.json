@@ -1,7 +1,12 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 4,
   "kind": "app",
   "name": "github-catchup",
+  "deployment": {
+    "organizationId": "8822fcb2-f5a3-4207-965f-b47822d32185",
+    "workspaceId": "36894fd0-51af-472b-902e-eb87a10043fe",
+    "workflow": "github-catchup-worker"
+  },
   "modules": [
     {
       "type": "app",
