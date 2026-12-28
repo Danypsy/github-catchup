@@ -149,6 +149,16 @@ class TestParseOpenPullRequests:
 
 
 class TestFindSlackUserId:
+    def test_finds_user_id_in_detailed_text(self) -> None:
+        text = (
+            "User ID: U098AULC740\nUsername: giboulotdany\nDisplay Name: \n"
+            "Real Name: D G\nEmail: giboulotdany@gmail.com\nTimezone: Europe/Brussels\n"
+        )
+        assert _find_slack_user_id(text) == "U098AULC740"
+
+    def test_returns_none_for_text_without_user_id(self) -> None:
+        assert _find_slack_user_id("giboulotdany ()\nStatus: \n") is None
+
     def test_finds_top_level_user_id(self) -> None:
         assert _find_slack_user_id({"user_id": "U098AULC740"}) == "U098AULC740"
 
@@ -162,6 +172,7 @@ class TestFindSlackUserId:
     def test_returns_none_when_absent(self) -> None:
         assert _find_slack_user_id({"profile": {"name": "dany"}}) is None
         assert _find_slack_user_id({"id": "C0123CHANNEL"}) is None
+        assert _find_slack_user_id({"id": "U123"}) is None
 
 
 class TestBatches:

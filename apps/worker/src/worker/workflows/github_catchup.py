@@ -9,6 +9,7 @@ the GitHub and Slack connectors resolve that user's own credentials.
 """
 
 import json
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -173,12 +174,23 @@ def _parse_open_pull_requests(payload: Any) -> list[PullRequest]:
     return pull_requests
 
 
+_SLACK_USER_ID_PATTERN = re.compile(r"\bU[A-Z0-9]{8,11}\b")
+
+
 def _find_slack_user_id(payload: Any) -> str | None:
-    """Find a Slack user id (``U...``) anywhere in a ``slack_read_user_profile`` payload."""
+    """Find a Slack user id (``U...``) in a ``slack_read_user_profile`` result.
+
+    The connector returns human-readable text (``User ID: U...``) rather than
+    structured JSON, so strings are scanned with a pattern; dicts and lists are
+    walked recursively.
+    """
+    if isinstance(payload, str):
+        match = _SLACK_USER_ID_PATTERN.search(payload)
+        return match.group(0) if match else None
     if isinstance(payload, dict):
         for key in ("user_id", "id"):
             value = payload.get(key)
-            if isinstance(value, str) and value.startswith("U"):
+            if isinstance(value, str) and _SLACK_USER_ID_PATTERN.fullmatch(value):
                 return value
         for value in payload.values():
             found = _find_slack_user_id(value)
@@ -354,7 +366,10 @@ async def summarize_prs(
 @workflows.activity(name="get-slack-self-user-id", start_to_close_timeout=timedelta(seconds=30))
 async def get_slack_self_user_id(client: ConnectorClient = Depends(slack)) -> str:
     """Resolve the Slack user id of the triggering user, to DM themselves."""
-    result = await client.call_tool(tool_name="slack_read_user_profile", arguments={})
+    result = await client.call_tool(
+        tool_name="slack_read_user_profile",
+        arguments={"response_format": "detailed"},
+    )
     user_id = _find_slack_user_id(_unwrap_tool_result(result))
     if user_id is None:
         raise ValueError("no Slack user id found in the slack_read_user_profile result")
